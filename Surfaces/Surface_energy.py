@@ -1,4 +1,5 @@
 from ase.build import bulk
+from ase.build import add_adsorbate as adsorb
 from ase.calculators.lammpsrun import LAMMPS
 from ase.calculators.vasp import Vasp
 from ase.calculators import calculator
@@ -25,7 +26,9 @@ def InitialiseCalculator(program:str, procs:int, files: str | Path, **kwargs) ->
             **kwargs
         )
     }
-    return
+
+    
+    return calculators[program]
 
 def Main() -> None:
     args = Arguments()
@@ -37,7 +40,18 @@ def Main() -> None:
     # We have created a bulk crystal, now to make it into a slab with a surface
     slab = atoms.copy()
     slab.center(2, 10) # Add a 10 Angstrom vacuum above and below
+    vacant = slab.copy()
+
+    # Remove an atom from the bulk of the slab and place on top of the vacant slab
+    i = len(vacant)//2
+    del vacant[i]
+    adsorb(vacant, args.element, 2, 'ontop')
+
 
     slab.calc = InitialiseCalculator(*calc_params)
-    atoms.calc = InitialiseCalculator(*calc_params)
+    vacant.calc = InitialiseCalculator(*calc_params)
+
+    vac_en = vacant.get_potential_energy() - slab.get_potential_energy()
+
+    print(f"Vacancy formation energy for bulk {args.element}: {vac_en: .3e} eV")
     return
