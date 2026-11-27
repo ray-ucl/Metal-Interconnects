@@ -1,4 +1,5 @@
 from ase.build import bulk
+from ase.atoms import Atoms
 from ase.build import add_adsorbate as adsorb
 from ase.calculators.lammpsrun import LAMMPS
 from ase.calculators.vasp import Vasp
@@ -10,24 +11,32 @@ from pathlib import Path
 def Arguments() -> Namespace:
     parser = ArgumentParser(description="Evaluate the surface energy for a 100 plane of a basic crystal")
     parser.add_argument("-element", type=str, required=True, help="The chemical symbol of the material")
-    parser.add_argument("-calculator", type=str, required=True, help="The program used to calculate atomic energies", choices=("vasp", "lammps"))
-    parser.add_argument("-pot", type=str, required=True, help="The path where the interatomic or pseudo potentials live")
+    parser.add_argument("-calculator", type=str, required=True, help="Level of theory to execute calculations", choices=("DFT", "MEAM"))
+    parser.add_argument("-pot", type=str, required=True, help="The path where the interatomic or pseudo- potentials live")
     parser.add_argument("-np", type=int, default=1, help="How many cores to run the calculation on. More isn't always necessarily better.")
     args = parser.parse_args()
     return args
 
-def InitialiseCalculator(program:str, procs:int, files: str | Path, **kwargs) -> calculator:
+def InitialiseCalculator(cell: Atoms, files: str | Path, program:str, procs:int, **kwargs) -> calculator:
+    elements = sorted(set(cell.symbols))
     calculators: dict = {
-        "lammps": LAMMPS(
+        "MEAM": LAMMPS(
             verbose=True,
+            params = {
+                "pair_style": "meam",
+                "pair_coeff": [f"* * {files}/library.meam {' '.join(elements)} {files}/{''.join(elements)}.meam {' '.join(elements)}"]
+            }
             **kwargs
         ),
-        "vasp": Vasp(
+        "DFT": Vasp(
             **kwargs
         )
     }
 
-    
+    os.environ["ASE_LAMMPSRUN_COMMAND"] = f"srun lmp"
+    os.environ['VASP_PP_PATH'] = str(files)
+    os.environ['VASP_COMMAND'] = 'srun vasp_std'  # Adjust the command as needed
+    os.environ['VASP_PP_VERSION'] = '54'
     return calculators[program]
 
 def Main() -> None:
