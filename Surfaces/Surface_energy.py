@@ -3,7 +3,7 @@ from ase.atoms import Atoms
 from ase.build import add_adsorbate as adsorb
 from ase.calculators.lammpsrun import LAMMPS
 from ase.calculators.vasp import Vasp
-from ase.calculators import calculator
+from ase.calculators.calculator import Calculator
 import os
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
@@ -17,7 +17,7 @@ def Arguments() -> Namespace:
     args = parser.parse_args()
     return args
 
-def InitialiseCalculator(cell: Atoms, files: str | Path, program:str, procs:int, **kwargs) -> calculator:
+def InitialiseCalculator(cell: Atoms, files: str | Path, program:str, procs:int, **kwargs) -> Calculator:
     elements = sorted(set(cell.symbols))
     calculators: dict = {
         "MEAM": LAMMPS(
@@ -25,11 +25,22 @@ def InitialiseCalculator(cell: Atoms, files: str | Path, program:str, procs:int,
             params = {
                 "pair_style": "meam",
                 "pair_coeff": [f"* * {files}/library.meam {' '.join(elements)} {files}/{''.join(elements)}.meam {' '.join(elements)}"]
-            }
-            **kwargs
+            },
+            kwargs=kwargs
         ),
         "DFT": Vasp(
-            **kwargs
+            xc='pbe',
+            encut=500,
+            kpts=(5,5,5),
+            ibrion=2,
+            nsw=100,
+            isif=2,
+            ispin=2,
+            ismear=1,
+            sigma=0.2,
+            ediff=1e-6,
+            gamma=True,
+            kwargs=kwargs
         )
     }
 
@@ -41,7 +52,11 @@ def InitialiseCalculator(cell: Atoms, files: str | Path, program:str, procs:int,
 
 def Main() -> None:
     args = Arguments()
-    calc_params = (args.calculator, args.np, args.pot)
+    calc_params = (args.pot, args.calculator, args.np)
+    dft_params = {
+        "encut": 500,
+        "kpts": (7 for i in range(3))
+    }
     atoms = bulk(args.element) # Bulk structure of element
     atoms *= (4, 4, 10) # Creating a 4x4x10 supercrystal, (160 atoms)
     atoms.set_pbc((True, True, True))
@@ -57,8 +72,8 @@ def Main() -> None:
     adsorb(vacant, args.element, 2, 'ontop')
 
 
-    slab.calc = InitialiseCalculator(*calc_params)
-    vacant.calc = InitialiseCalculator(*calc_params)
+    slab.calc = InitialiseCalculator(slab, *calc_params)
+    vacant.calc = InitialiseCalculator(vacant, *calc_params)
 
     vac_en = vacant.get_potential_energy() - slab.get_potential_energy()
 

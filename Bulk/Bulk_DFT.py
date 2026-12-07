@@ -1,0 +1,90 @@
+from ase.build import bulk
+from ase.calculators.vasp import Vasp
+from ase.atoms import Atoms
+import shutil
+from argparse import ArgumentParser
+import os
+from pathlib import Path
+from subprocess import run
+
+def Arguments():
+    parser = ArgumentParser(description="Calculate specific bulk properties of a pristine crystal")
+    parser.add_argument("--el", type=str, required=True, help="Element symbol")
+    parser.add_argument("--a", type=float, required=True, help="The lattice parameter in Angstroms")
+    parser.add_argument("--np", type=int, required=False, default=8, help="How many cores to use\nWill require tinkering! (default:8 or MAX)")
+    parser.add_argument('--magmom', nargs='*', type=float, help='The magnetic dipole moment setup of the cell (default:None)')
+    args = parser.parse_args()
+    return args
+
+def Calculation(cell: Atoms) -> dict:
+    symbol = cell[0].symbol
+    calc_Dir = Path(__file__).parent.resolve() / symbol
+    # Clear the path if anything already exists
+    for item in calc_Dir.iterdir():
+        if item.is_dir():
+            shutil.rmtree(item)
+        else:
+            item.unlink()
+            pass
+        pass
+
+    mom_len = len(Arguments().magmom)
+
+    #
+    #   Switching between spin-polarised and unpolarised calculations
+    #
+
+    if mom_len:
+        magmoms = [x for x in Arguments().magmom] * (len(cell)//mom_len)
+        lorbit = 11
+        mag_param = {
+            "magmoms": magmoms,
+            "lorbit": 11
+        }
+        pass
+    else:
+        mag_param = {"lorbit": 0}
+        pass
+
+    calc = Vasp(
+            xc='pbe',
+            encut=650,
+            kpts=(12 for i in range(3)),
+            ibrion=2,
+            nsw=100,
+            isif=2,
+            ispin=2,
+            ismear=1,
+            sigma=0.2,
+            ediff=1e-6,
+            gamma=True,
+            ediffg = -1e-2,
+            directory= calc_Dir, # pyright: ignore[reportArgumentType]
+            kwargs=mag_param
+            )
+
+    cell.calc = calc
+    results = {}
+
+    results["e/atom"] = cell.get_potential_energy() / len(cell)
+    results["magmoms"] = cell.get_magnetic_moments()
+    lattice = cell.get_cell()
+    results["lattice"] = lattice.array
+    return results
+
+def main() -> None:
+    args = Arguments()
+    # Set environment variables for VASP
+    os.environ['VASP_PP_PATH'] = str(Path.home())
+    os.environ['VASP_COMMAND'] = 'srun vasp_std'  # Adjust the command as needed
+    os.environ['VASP_PP_VERSION'] = '54'
+
+    params = {
+        "name": args.el,
+        "a": args.a
+    }
+
+    size = (2 for i in range(3))
+    atoms_fcc = bulk(crystalstructure="fcc", **params) * size
+    atoms_bcc = bulk(crystalstructure="bcc",**params) * size
+    return

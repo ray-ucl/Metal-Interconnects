@@ -1,15 +1,19 @@
 from ase.build import fcc100 as fcc
 from ase.calculators.vasp import Vasp
 from ase.atoms import Atoms
-import numpy as np
+import shutil
 from argparse import ArgumentParser
 import os
 from pathlib import Path
 import matplotlib.pyplot as plt
+from subprocess import run
 
 def run_vasp(cell: Atoms, encut, kpoints, magmom:list):
     """Run VASP calculation with specified parameters."""
+
     cell_count = len(cell)
+    elements = set(cell.symbols)
+
     if len(magmom) < cell_count:
         multiplier = cell_count // len(magmom)
         moments = magmom * multiplier
@@ -20,22 +24,36 @@ def run_vasp(cell: Atoms, encut, kpoints, magmom:list):
     for mom in moments:
         if mom != 0:
             lorbit=11
+            continue
+        pass
+
+    dirr = Path(__file__).resolve().parent / "".join(elements)
+    # Clear the path if anything already exists
+    for item in dirr.iterdir():
+        if item.is_dir():
+            shutil.rmtree(item)
+        else:
+            item.unlink()
             pass
         pass
-    elements = set(cell.symbols)
+    
     # Generate input files
     calc = Vasp(
         xc='pbe',
-        encut=450,
+        encut=encut,
         kpts=kpoints,
         ibrion=2,
         nsw=100,
         isif=2,
         ispin=2,
+        ismear=1,
+        sigma=0.2,
+        ediff=1e-6,
         magmom = moments,
         gamma=True,
+        ediffg = -1e-2,
         lorbit=lorbit,
-        directory=Path(__file__).resolve().parent / "".join(elements)
+        directory=dirr # pyright: ignore[reportArgumentType]
         )
 
     copy = cell.copy()
@@ -69,42 +87,48 @@ def main():
     # Test for plane wave energy cutoff first
     # -------------------------------------------
     print("Running plane wave energy cutoff convergence...")
-    for a in range(400, 1000, 50):
-        kpoints = (8,8,8)
+    for a in range(400, 1050, 50):
+        kpoints = (6,6,6)
         print(f"\tEnergy cutoff of {a} eV...")
         e, m = run_vasp(cell, a, kpoints, args.magmom)
         energies.append(e)
         moments.append(m)
         print("\033[F\033[K", end="")
-        print(f"\tEnergy cutoff of {a} eV... Done!")
+        print(f"\tEnergy cutoff of {a} eV... Done!\n")
         pass
     
     for i in range(len(energies)):
         j = i + 1
-        if energies[j] - energies[i] < 0.1:
+        if j + 1 > len(energies):
+            print("No convergence found... :(")
+            break
+        if (abs(energies[j] - energies[i]) < 1e-3) & (abs(energies[j+1] - energies[j]) < 1e-3):
             encut = 400 + j*50
-            print(f"Energy cutoff of {encut} predicted")
-            continue
+            print(f"Energy cutoff of {encut} predicted\n")
+            break
         pass
 
     # Graph the wave convergence behaviour
 
-    x = range(1, len(energies)+1)
+    x = [400 + 50*i for i,_ in enumerate(energies)]
     y = [e - energies[-1] for e in energies]
-    plt.bar(x, y)
+    plt.bar(x, y, width=46)
     plt.xlabel('Cutoff (eV)')
     plt.ylabel('Energy Difference (ΔeV)')
     plt.title('Wave Cutoff Energy Convergence Test')
     plt.savefig(f'{args.element}_encut_convergence.png')
-    energies = moments = [] # Emptying the energies, & momenta for the K-point convergence section
 
+    # Emptying the energies, & momenta for the K-point convergence section
+    energies.clear() 
+    moments.clear()
+    plt.clf()
     
     # -------------------------------------------
     # Test KPoint convergence systematically
     # -------------------------------------------
 
     print("Running K-point sampling convergence...")
-    for k in range(1, 12):  # KPOINTS from 1 to max-1
+    for k in range(3, 12):  # KPOINTS from 1 to max-1
         kpoints = (k, k, k)  # Varying KPOINTS in the x, y, and z directions
         print(f"\tKPOINTS: {kpoints}...")
         e, m = run_vasp(cell, encut, kpoints, args.magmom)
@@ -119,9 +143,9 @@ def main():
     for x in moments[-1]:
         print(f"\t{x: .4g} Bohr")
     # Graph the results
-    x = range(1, len(energies)+1)
+    x = range(3, len(energies)+3)
     y = [e - energies[-1] for e in energies]
-    plt.bar(x[3:], y[3:])
+    plt.bar(x, y)
     plt.xlabel('K-Points')
     plt.ylabel('Energy Difference (ΔeV)')
     plt.title('K-Point Convergence Test')
