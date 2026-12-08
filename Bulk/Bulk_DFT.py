@@ -5,7 +5,7 @@ import shutil
 from argparse import ArgumentParser
 import os
 from pathlib import Path
-import pickle as pk
+import json
 
 def Arguments():
     parser = ArgumentParser(description="Calculate specific bulk properties of a pristine crystal")
@@ -98,7 +98,7 @@ def main() -> None:
     results["LAT_BCC"] = bcc_res["lattice"]
     results["E_FCC/atom"] = fcc_res["e/atom"]
 
-    with open(f"{args.el}_data.BIN", "w")as f:
-        pk.dump(results, f)
+    with open(f"{args.el}_data.JSON", "w") as f:
+        json.dump(results, f)
         pass
     return
