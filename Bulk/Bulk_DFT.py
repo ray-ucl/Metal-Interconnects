@@ -5,7 +5,7 @@ import shutil
 from argparse import ArgumentParser
 import os
 from pathlib import Path
-from subprocess import run
+import pickle as pk
 
 def Arguments():
     parser = ArgumentParser(description="Calculate specific bulk properties of a pristine crystal")
@@ -49,7 +49,7 @@ def Calculation(cell: Atoms) -> dict:
     calc = Vasp(
             xc='pbe',
             encut=650,
-            kpts=(12 for i in range(3)),
+            kpts=(6 for i in range(3)),
             ibrion=2,
             nsw=100,
             isif=2,
@@ -87,4 +87,18 @@ def main() -> None:
     size = (2 for i in range(3))
     atoms_fcc = bulk(crystalstructure="fcc", **params) * size
     atoms_bcc = bulk(crystalstructure="bcc",**params) * size
+
+    fcc_res = Calculation(atoms_fcc)
+    bcc_res = Calculation(atoms_bcc)
+
+    results = {}
+
+    results["FCC/BCC"] = fcc_res["e/atom"]/bcc_res["e/atom"]
+    results["LAT_FCC"] = fcc_res["lattice"]
+    results["LAT_BCC"] = bcc_res["lattice"]
+    results["E_FCC/atom"] = fcc_res["e/atom"]
+
+    with open(f"{args.el}_data.BIN", "w")as f:
+        pk.dump(results, f)
+        pass
     return
