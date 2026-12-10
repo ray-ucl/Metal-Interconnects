@@ -49,7 +49,7 @@ def Calculation(cell: Atoms) -> dict:
     calc = Vasp(
             xc='pbe',
             encut=650,
-            kpts=(6 for i in range(3)),
+            kpts=tuple(6 for i in range(3)),
             ibrion=2,
             nsw=100,
             isif=2,
@@ -84,7 +84,7 @@ def main() -> None:
         "a": args.a
     }
 
-    size = (2 for i in range(3))
+    size = tuple(2 for i in range(3))
     atoms_fcc = bulk(crystalstructure="fcc", **params) * size
     atoms_bcc = bulk(crystalstructure="bcc",**params) * size
     atoms_hcp = bulk(crystalstructure="hcp", **params) * size

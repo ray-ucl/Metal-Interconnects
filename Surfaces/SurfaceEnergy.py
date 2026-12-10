@@ -56,7 +56,7 @@ def Calculation(cell: Atoms) -> dict:
     calc = Vasp(
             xc='pbe',
             encut=650,
-            kpts=(6 for i in range(3)),
+            kpts=tuple(6 for i in range(3)),
             ibrion=2,
             nsw=100,
             isif=2,
