@@ -54,6 +54,7 @@ def Calculation(cell: Atoms) -> dict:
         pass
 
     calc = Vasp(
+            prec="Accurate",
             xc='pbe',
             encut=650,
             kpts=tuple(6 for i in range(3)),
