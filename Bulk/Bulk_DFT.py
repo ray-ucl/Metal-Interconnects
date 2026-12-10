@@ -87,16 +87,20 @@ def main() -> None:
     size = (2 for i in range(3))
     atoms_fcc = bulk(crystalstructure="fcc", **params) * size
     atoms_bcc = bulk(crystalstructure="bcc",**params) * size
+    atoms_hcp = bulk(crystalstructure="hcp", **params) * size
 
     fcc_res = Calculation(atoms_fcc)
     bcc_res = Calculation(atoms_bcc)
+    hcp_res = Calculation(atoms_hcp)
 
     results = {}
 
-    results["FCC/BCC"] = fcc_res["e/atom"]/bcc_res["e/atom"]
     results["LAT_FCC"] = fcc_res["lattice"]
     results["LAT_BCC"] = bcc_res["lattice"]
+    results["LAT_HCP"] = hcp_res["lattice"]
     results["E_FCC/atom"] = fcc_res["e/atom"]
+    results["E_BCC/atom"] = bcc_res["e/atom"]
+    results["E_HCP/atom"] = hcp_res["e/atom"]
 
     with open(f"{args.el}_data.JSON", "w") as f:
         json.dump(results, f)
