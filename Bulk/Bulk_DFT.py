@@ -102,3 +102,7 @@ def main() -> None:
         json.dump(results, f)
         pass
     return
+
+if __name__ == "__main__":
+    main()
+    pass
