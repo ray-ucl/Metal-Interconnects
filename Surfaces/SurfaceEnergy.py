@@ -12,7 +12,7 @@ def Arguments():
     parser = ArgumentParser()
     parser.add_argument("--el", type=str, required=True, help="Chemical symbol of material")
     parser.add_argument("--a", type=float, required=True, help="Lattice constant of material")
-    parser.add_argument("--magmom")
+    parser.add_argument('--magmom', nargs='*', type=float, help='The magnetic dipole moment setup of the cell (default:None)')
     args = parser.parse_args()
     return args
 
@@ -24,26 +24,29 @@ def Calculation(cell: Atoms) -> dict:
     os.environ['VASP_PP_VERSION'] = '54'
     ##############################################
     
-    symbol = cell[0].symbol
+    symbol: str = cell[0].symbol
 
     calc_Dir = Path(__file__).parent.resolve() / symbol
     # Clear the path if anything already exists
-    for item in calc_Dir.iterdir():
-        if item.is_dir():
-            shutil.rmtree(item)
-        else:
-            item.unlink()
+    if calc_Dir.exists():
+        for item in calc_Dir.iterdir():
+            if item.is_dir():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
+                pass
             pass
         pass
 
-    mom_len = len(Arguments().magmom)
+    magmom = Arguments().magmom or []
+    mom_len = len(magmom)
 
     #
     #   Switching between spin-polarised and unpolarised calculations
     #
 
     if mom_len:
-        magmoms = [x for x in Arguments().magmom] * (len(cell)//mom_len)
+        magmoms = [x for x in magmom] * (len(cell)//mom_len)
         mag_param = {
             "magmoms": magmoms,
             "lorbit": 11
@@ -77,7 +80,7 @@ def Calculation(cell: Atoms) -> dict:
     results["e/atom"] = cell.get_potential_energy() / len(cell)
     results["magmoms"] = cell.get_magnetic_moments()
     lattice = cell.get_cell()
-    results["lattice"] = lattice.array
+    results["lattice"] = lattice.array.tolist()
     return results
 
 def main():

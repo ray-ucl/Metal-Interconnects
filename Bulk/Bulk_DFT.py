@@ -17,26 +17,28 @@ def Arguments():
     return args
 
 def Calculation(cell: Atoms) -> dict:
-    symbol = cell[0].symbol
+    symbol: str = cell[0].symbol
     calc_Dir = Path(__file__).parent.resolve() / symbol
     # Clear the path if anything already exists
-    for item in calc_Dir.iterdir():
-        if item.is_dir():
-            shutil.rmtree(item)
-        else:
-            item.unlink()
+    if calc_Dir.exists():
+        for item in calc_Dir.iterdir():
+            if item.is_dir():
+                shutil.rmtree(item)
+            else:
+                item.unlink()
+                pass
             pass
         pass
 
-    mom_len = len(Arguments().magmom)
+    magmom = Arguments().magmom or []
+    mom_len = len(magmom)
 
     #
     #   Switching between spin-polarised and unpolarised calculations
     #
 
     if mom_len:
-        magmoms = [x for x in Arguments().magmom] * (len(cell)//mom_len)
-        lorbit = 11
+        magmoms = [x for x in magmom] * (len(cell)//mom_len)
         mag_param = {
             "magmoms": magmoms,
             "lorbit": 11
@@ -61,7 +63,7 @@ def Calculation(cell: Atoms) -> dict:
             gamma=True,
             ediffg = -1e-2,
             directory= calc_Dir, # pyright: ignore[reportArgumentType]
-            kwargs=mag_param
+            **mag_param #type:ignore
             )
 
     cell.calc = calc
@@ -70,7 +72,7 @@ def Calculation(cell: Atoms) -> dict:
     results["e/atom"] = cell.get_potential_energy() / len(cell)
     results["magmoms"] = cell.get_magnetic_moments()
     lattice = cell.get_cell()
-    results["lattice"] = lattice.array
+    results["lattice"] = lattice.array.tolist()
     return results
 
 def main() -> None:
